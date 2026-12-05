@@ -58,13 +58,13 @@ export function MarketPanel() {
         }
       />
 
-      <div className="grid grid-cols-2 border-y border-white/[0.05] md:grid-cols-[1.35fr_1fr_1fr_1fr] md:divide-x md:divide-white/[0.05]">
+      <div className="grid grid-cols-2 gap-px border-y border-white/[0.05] bg-white/[0.05] md:grid-cols-[1.35fr_1fr_1fr_1fr] lg:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1fr_1fr]">
         <Stat
-          className="col-span-2 border-b border-white/[0.05] md:col-span-1 md:border-b-0"
+          className="col-span-2 bg-ink-850 md:col-span-1 lg:col-span-2 xl:col-span-1"
           label={
             <span className="flex items-center gap-2">
               BTC / USD
-              <FeedBadge status={m.priceStatus} />
+              <FeedBadge status={m.priceStatus} fresh={m.tickAt > 0 && m.now - m.tickAt < 20_000} />
             </span>
           }
           value={
@@ -76,24 +76,28 @@ export function MarketPanel() {
               <Dash />
             )
           }
-          valueClassName="text-[34px]"
+          valueClassName="text-[30px] md:text-[26px] lg:text-[32px] xl:text-[30px] 2xl:text-[34px]"
           sub={weekChange !== null ? <><span className="font-mono tnum text-fg">{fmtPct(weekChange)}</span> since Monday open</> : "Live from Coinbase"}
         />
         <Stat
+          className="bg-ink-850"
           label="Weekly high"
           value={m.weeklyHigh !== null ? fmtUsd(m.weeklyHigh) : <Dash />}
+          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
           sub={m.weeklyHigh !== null ? `${fmtDayTime(m.weeklyHighAt)} UTC` : " "}
         />
         <Stat
-          className="border-l border-white/[0.05] md:border-l-0"
+          className="bg-ink-850"
           label="Current weekly low"
           value={m.weeklyLow !== null ? <span className="floor">{fmtUsd(m.weeklyLow)}</span> : <Dash />}
+          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
           sub={aboveLow !== null ? <>Spot <span className="font-mono tnum text-fg">{fmtPct(aboveLow)}</span> above</> : " "}
         />
         <Stat
-          className="col-span-2 border-t border-white/[0.05] md:col-span-1 md:border-t-0"
+          className="col-span-2 bg-ink-850 md:col-span-1 lg:col-span-2 xl:col-span-1"
           label="Calls"
           value={predictionsLive ? fmtInt(m.consensus.count) : <Dash />}
+          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
           sub={predictionsLive ? <><span className="font-mono tnum text-fg">+{m.lastHourCount}</span> in the last hour</> : "Open at launch"}
         />
       </div>
@@ -134,8 +138,8 @@ export function MarketPanel() {
   );
 }
 
-function FeedBadge({ status }: { status: string }) {
-  if (status === "live") return <LiveDot />;
+function FeedBadge({ status, fresh }: { status: string; fresh: boolean }) {
+  if (status === "live" || fresh) return <LiveDot />;
   return (
     <span className="font-mono text-[10.5px] tracking-[0.06em] text-fg-faint">
       {status === "loading" ? "LOADING" : status === "reconnecting" ? "RECONNECTING" : "OFFLINE"}

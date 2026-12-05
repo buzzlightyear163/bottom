@@ -71,7 +71,7 @@ export function ConnectWalletButton() {
     <button
       type="button"
       onClick={w.openModal}
-      className="flex h-9 items-center gap-2 rounded-md bg-fg px-3.5 text-[13.5px] font-medium text-ink-950 transition-colors hover:bg-white"
+      className="flex h-9 items-center gap-2 whitespace-nowrap rounded-md bg-fg px-3.5 text-[13.5px] font-medium text-ink-950 transition-colors hover:bg-white"
     >
       {w.status === "connecting" && <Spinner />}
       {w.status === "connecting" ? "Connecting…" : "Connect Wallet"}

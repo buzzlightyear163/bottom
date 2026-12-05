@@ -42,7 +42,7 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-40 bg-ink-950/80 shadow-[0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-7 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-5 px-4 sm:px-6 xl:gap-7">
         <a href="#market" className="flex shrink-0 items-center gap-3" aria-label="BOTTOM home">
           <Wordmark />
           <span className="hidden rounded-sm bg-ink-800 px-1.5 py-0.5 font-mono text-[10.5px] text-fg-subtle sm:inline">$BOTTOM</span>
@@ -54,7 +54,7 @@ export function TopNav() {
               key={l.id}
               href={`#${l.id}`}
               className={cn(
-                "rounded-md px-3 py-1.5 text-[14px] transition-colors hover:bg-ink-800 hover:text-fg",
+                "whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] transition-colors hover:bg-ink-800 hover:text-fg",
                 active === l.id ? "text-fg" : "text-fg-muted",
               )}
             >
@@ -74,8 +74,8 @@ export function TopNav() {
               <span className="font-mono text-[14px] text-fg-faint">—</span>
             )}
           </div>
-          <span className="hidden h-5 w-px bg-white/[0.08] md:block" />
-          <div className="hidden items-baseline gap-2 md:flex" title="Time until predictions lock">
+          <span className="hidden h-5 w-px bg-white/[0.08] md:block lg:hidden xl:block" />
+          <div className="hidden items-baseline gap-2 whitespace-nowrap md:flex lg:hidden xl:flex" title="Time until predictions lock">
             <span className="font-mono text-[12px] text-fg-subtle">Closes</span>
             <span className="font-mono text-[14px] text-fg tnum">
               {left.d}d {pad2(left.h)}:{pad2(left.m)}:{pad2(left.s)}
