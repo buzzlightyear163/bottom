@@ -101,7 +101,7 @@ export function DistributionChart({
           onPointerDown={onMove}
           onPointerLeave={() => setHoverIndex(null)}
           role="img"
-          aria-label="Histogram of predicted weekly lows"
+          aria-label={tailLabel ? "Histogram of predicted daily closes" : "Histogram of predicted weekly lows"}
         >
           <defs>
             <pattern id={`${uid}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

@@ -89,8 +89,8 @@ export function LivePredictions() {
           title={live ? (r.locked ? "No calls this round" : "No calls yet this round") : "Calls appear here the moment they're signed"}
           body={
             live
-              ? "The first signed prediction will show up here, with its distance from the current weekly low."
-              : "Submissions open at launch. Each call is shown with its wallet, price, distance from the current low and signing time."
+              ? `The first signed prediction will show up here, with its distance from ${daily ? "spot" : "the current weekly low"}.`
+              : `Submissions open at launch. Each call is shown with its wallet, price, distance from ${daily ? "spot" : "the current low"} and signing time.`
           }
         />
       )}

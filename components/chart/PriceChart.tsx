@@ -198,7 +198,7 @@ export function PriceChart(props: Props) {
           onPointerDown={onPointer}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label="BTC price this week with the distribution of signed predictions across price levels"
+          aria-label={`BTC price ${axis === "hours" ? "today" : "this week"} with the distribution of signed predictions across price levels`}
         >
           <defs>
             <pattern id={`${uid}-hatch`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -529,7 +529,7 @@ export function PriceChart(props: Props) {
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
             <p className="text-[14px] font-medium text-fg">{status === "loading" ? "Loading BTC/USD" : "BTC/USD feed unavailable"}</p>
-            <p className="mt-1 text-[13px] text-fg-subtle">{status === "loading" ? "This week, hour by hour." : "Retrying automatically."}</p>
+            <p className="mt-1 text-[13px] text-fg-subtle">{status === "loading" ? (axis === "hours" ? "Today, in 5-minute candles." : "This week, hour by hour.") : "Retrying automatically."}</p>
           </div>
         </div>
       )}
