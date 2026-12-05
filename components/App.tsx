@@ -12,7 +12,7 @@ import { MarketHeader } from "@/components/market/MarketHeader";
 import { MarketPanel } from "@/components/market/MarketPanel";
 import { PredictionPanel } from "@/components/predict/PredictionPanel";
 import { RoundSpec } from "@/components/predict/RoundSpec";
-import { MarketProvider } from "@/components/providers/MarketProvider";
+import { MarketProvider, useMarket } from "@/components/providers/MarketProvider";
 import { WalletProvider } from "@/components/providers/WalletProvider";
 import { PreviousRound } from "@/components/rounds/PreviousRound";
 import { Wordmark } from "@/components/ui/Logo";
@@ -53,6 +53,9 @@ function Mounted({ createSources, wallets, notice }: { createSources: () => Data
 }
 
 function Terminal({ notice }: { notice?: string }) {
+  const m = useMarket();
+  const footerNotice =
+    notice ?? (m.demo ? "Demo data until launch: calls, prize pool and the example round are simulated. BTC price is live from Coinbase." : undefined);
   return (
     <>
       <TopNav />
@@ -79,7 +82,7 @@ function Terminal({ notice }: { notice?: string }) {
         <HowItWorks />
         <Verifiable />
       </main>
-      <Footer notice={notice} />
+      <Footer notice={footerNotice} />
       <WalletModal />
     </>
   );

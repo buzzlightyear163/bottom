@@ -1,7 +1,7 @@
 "use client";
 
 import { useMarket } from "@/components/providers/MarketProvider";
-import { EmptyState, Panel, PanelHeader } from "@/components/ui/primitives";
+import { DemoTag, EmptyState, Panel, PanelHeader } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { fmtPrice, fmtUsd, shortAddr } from "@/lib/format";
 import type { RankedPrediction } from "@/lib/predictions/types";
@@ -23,8 +23,11 @@ export function Leaderboard() {
         title="Current leaders"
         right={
           m.weeklyLow !== null ? (
-            <span>
-              Target <span className="font-mono text-fg tnum">{fmtPrice(m.weeklyLow)}</span>
+            <span className="flex items-center gap-2">
+              {m.demo && <DemoTag />}
+              <span>
+                Target <span className="font-mono text-fg tnum">{fmtPrice(m.weeklyLow)}</span>
+              </span>
             </span>
           ) : undefined
         }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { RoundCountdown } from "@/components/predict/RoundCountdown";
 import { useMarket } from "@/components/providers/MarketProvider";
 import { useWallet } from "@/components/providers/WalletProvider";
-import { CheckGlyph, Panel, Spinner } from "@/components/ui/primitives";
+import { CheckGlyph, DemoTag, Panel, Spinner } from "@/components/ui/primitives";
 import { ROUND_CONFIG } from "@/lib/config";
 import { cn } from "@/lib/cn";
 import { fmtClock, fmtInt, fmtPct, fmtPrice, fmtShare, fmtUsd, parseUsd, shortAddr } from "@/lib/format";
@@ -109,7 +109,7 @@ export function PredictionPanel() {
 
   const ctaLabel = m.locked ? (
     "ROUND LOCKED"
-  ) : !predictionsLive ? (
+  ) : !m.canSubmit ? (
     "SUBMISSIONS OPEN AT LAUNCH"
   ) : phase === "signing" ? (
     <>
@@ -140,7 +140,10 @@ export function PredictionPanel() {
       <div className="mx-5 flex items-center justify-between rounded-md bg-accent/[0.07] px-3.5 py-2.5">
         <span className="text-[13px] text-fg-muted">Closest call wins</span>
         {m.poolStatus === "ready" && m.poolSol !== null ? (
-          <span className="font-mono text-[15px] text-accent tnum">{m.poolSol.toFixed(2)} SOL</span>
+          <span className="flex items-center gap-2">
+            {m.demo && <DemoTag />}
+            <span className="font-mono text-[15px] text-accent tnum">{m.poolSol.toFixed(2)} SOL</span>
+          </span>
         ) : (
           <span className="text-[13px] text-accent">The prize pool, at launch</span>
         )}

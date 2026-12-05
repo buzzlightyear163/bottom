@@ -34,6 +34,7 @@ type Props = {
   markers: ChartMarker[];
   showHeat: boolean;
   showProfile: boolean;
+  heatLabel?: string;
   /** Message drawn in place of the heatmap when there are no calls yet. */
   emptyHeat?: { title: string; body: string } | null;
 };
@@ -94,6 +95,7 @@ export function PriceChart(props: Props) {
     showHeat,
     showProfile,
     emptyHeat,
+    heatLabel = "PREDICTION HEATMAP",
   } = props;
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
@@ -338,7 +340,7 @@ export function PriceChart(props: Props) {
           )}
           {hasHeat && !compact && xNow - x0 > 260 && (
             <text x={x0} y={yTop - 13} fill={T.accent} fontSize={10.5} fontFamily={T.mono} letterSpacing="0.08em">
-              PREDICTION HEATMAP
+              {heatLabel}
             </text>
           )}
 

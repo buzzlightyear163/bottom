@@ -115,6 +115,21 @@ export function EmptyState({
   );
 }
 
+/** Marks a section that shows demo data until launch. */
+export function DemoTag({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center rounded-sm bg-white/[0.06] px-1.5 font-mono text-[10.5px] tracking-[0.08em] text-fg-muted",
+        className,
+      )}
+      title="Demo data until launch"
+    >
+      DEMO
+    </span>
+  );
+}
+
 export function Dash() {
   return <span className="text-fg-faint">—</span>;
 }

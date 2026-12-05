@@ -1,7 +1,7 @@
 "use client";
 
 import { useMarket } from "@/components/providers/MarketProvider";
-import { LiveDot } from "@/components/ui/primitives";
+import { DemoTag, LiveDot } from "@/components/ui/primitives";
 import { ROUND_CONFIG } from "@/lib/config";
 import { pad3 } from "@/lib/round";
 
@@ -28,6 +28,11 @@ export function MarketHeader() {
           </span>
           <span className="hidden text-fg-faint sm:inline">/</span>
           <span>CLOSES {ROUND_CONFIG.closeLabel.toUpperCase()}</span>
+          {m.demo && (
+            <span className="inline-flex h-7 items-center rounded-md bg-white/[0.06] px-2.5 text-fg-muted" title="BTC price is live">
+              DEMO DATA UNTIL LAUNCH
+            </span>
+          )}
         </div>
 
         <h1 className="mt-7 text-[clamp(40px,5.6vw,74px)] font-semibold leading-[0.95] tracking-[-0.045em] text-fg">
@@ -52,7 +57,7 @@ function PrizePool() {
     <div className="surface-mint relative overflow-hidden px-6 pb-7 pt-5">
       <div className="flex items-center justify-between">
         <span className="text-[13px] font-medium text-fg-muted">Prize pool</span>
-        <span className="font-mono text-[12px] text-fg-subtle">Round {pad3(m.round.number)}</span>
+        {m.demo ? <DemoTag /> : <span className="font-mono text-[12px] text-fg-subtle">Round {pad3(m.round.number)}</span>}
       </div>
 
       {ready ? (
@@ -69,7 +74,9 @@ function PrizePool() {
       )}
 
       <p className="mt-4 text-[13.5px] leading-relaxed text-fg-muted">
-        {ready
+        {ready && m.demo
+          ? "Demo balance until launch. The real pool is $BOTTOM creator fees, and the closest call takes all of it."
+          : ready
           ? "Creator fees from $BOTTOM, accruing live. The closest call takes all of it."
           : "Funded by $BOTTOM creator fees. The live balance shows here once trading opens, and the closest call takes all of it."}
       </p>

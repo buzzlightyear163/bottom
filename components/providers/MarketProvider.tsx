@@ -70,6 +70,8 @@ type MarketContextValue = {
   previous: SettledRound | null;
 
   canSubmit: boolean;
+  /** Calls, pool and past rounds are labelled demo data. */
+  demo: boolean;
   myPrediction: Prediction | null;
   draftCall: number | null;
   setDraftCall: (v: number | null) => void;
@@ -284,7 +286,8 @@ export function MarketProvider({ children, sources }: { children: ReactNode; sou
   }, [predictions, minute]);
 
   const locked = now >= round.close;
-  const canSubmit = !!sources.predictions && !locked;
+  const demo = !!sources.demo;
+  const canSubmit = !!sources.predictions && !demo && !locked;
 
   const submitPrediction = useCallback(
     async (input: { price: number; wallet: string; message: string; signature: string }) => {
@@ -327,6 +330,7 @@ export function MarketProvider({ children, sources }: { children: ReactNode; sou
     previousStatus,
     previous,
     canSubmit,
+    demo,
     myPrediction,
     draftCall,
     setDraftCall,

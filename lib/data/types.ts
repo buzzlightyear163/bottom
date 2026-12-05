@@ -67,4 +67,6 @@ export type DataSources = {
   price: PriceSource;
   predictions: PredictionSource | null;
   rounds: RoundSource | null;
+  /** Predictions / pool / past rounds are simulated (labelled in the UI, submissions closed). */
+  demo?: boolean;
 };

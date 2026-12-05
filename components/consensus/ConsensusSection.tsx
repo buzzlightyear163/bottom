@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { DistributionChart, type DistMarker } from "@/components/consensus/DistributionChart";
 import { useMarket } from "@/components/providers/MarketProvider";
-import { Dash, EmptyState, LiveDot, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
+import { Dash, DemoTag, EmptyState, LiveDot, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
 import { CONSENSUS } from "@/lib/config";
 import { fmtInt, fmtK, fmtPct, fmtShare, fmtUsd } from "@/lib/format";
 import { countBelow, countInRange, histogram, shareBelow } from "@/lib/predictions/stats";
@@ -47,8 +47,9 @@ export function ConsensusSection() {
         right={
           live ? (
             <span className="flex items-center gap-2">
+              {m.demo && <DemoTag />}
               <LiveDot />
-              <span className="font-mono text-fg tnum">{fmtInt(c.count)}</span> signed calls
+              <span className="font-mono text-fg tnum">{fmtInt(c.count)}</span> {m.demo ? "calls" : "signed calls"}
             </span>
           ) : (
             <span>Opens with the first calls</span>

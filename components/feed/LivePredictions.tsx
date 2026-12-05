@@ -1,7 +1,7 @@
 "use client";
 
 import { useMarket } from "@/components/providers/MarketProvider";
-import { EmptyState, LiveDot, Panel, PanelHeader } from "@/components/ui/primitives";
+import { DemoTag, EmptyState, LiveDot, Panel, PanelHeader } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { fmtInt, fmtPct, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 
@@ -17,6 +17,7 @@ export function LivePredictions() {
         right={
           live ? (
             <span className="flex items-center gap-2">
+              {m.demo && <DemoTag />}
               <LiveDot />
               <span className="font-mono text-fg tnum">{fmtInt(m.consensus.count)}</span> total
             </span>
@@ -75,7 +76,9 @@ export function LivePredictions() {
             </table>
           </div>
           <p className="mt-auto border-t border-white/[0.05] px-5 py-3 text-[13px] text-fg-subtle">
-            Newest first. Every row is a wallet-signed message with a public timestamp.
+            {m.demo
+              ? "Demo feed until launch. Real calls are wallet-signed messages with public timestamps."
+              : "Newest first. Every row is a wallet-signed message with a public timestamp."}
           </p>
         </>
       ) : (

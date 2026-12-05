@@ -33,6 +33,13 @@ export const CONSENSUS = {
   minCalls: 10,
 } as const;
 
+/**
+ * Until launch, fill the calls, prize pool and past-round sections with
+ * clearly labelled demo data built around the real BTC price.
+ * Set to false (and plug in real sources in lib/data/live.ts) at launch.
+ */
+export const DEMO_UNTIL_LAUNCH = true;
+
 /** Fill these in at launch. Empty strings hide the link. */
 export const LINKS = {
   x: "",

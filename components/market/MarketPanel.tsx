@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { PriceChart, type ChartMarker } from "@/components/chart/PriceChart";
 import { useMarket } from "@/components/providers/MarketProvider";
-import { Dash, LiveDot, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
+import { Dash, DemoTag, LiveDot, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
 import { fmtDate, fmtDayTime, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
 import { histogram } from "@/lib/predictions/stats";
@@ -95,7 +95,12 @@ export function MarketPanel() {
         />
         <Stat
           className="col-span-2 bg-ink-850 md:col-span-1 lg:col-span-2 xl:col-span-1"
-          label="Calls"
+          label={
+            <span className="flex items-center gap-2">
+              Calls
+              {m.demo && <DemoTag />}
+            </span>
+          }
           value={predictionsLive ? fmtInt(m.consensus.count) : <Dash />}
           valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
           sub={predictionsLive ? <><span className="font-mono tnum text-fg">+{m.lastHourCount}</span> in the last hour</> : "Open at launch"}
@@ -127,6 +132,7 @@ export function MarketPanel() {
             markers={markers}
             showHeat={showHeat}
             showProfile={showProfile}
+            heatLabel={m.demo ? "PREDICTION HEATMAP · DEMO" : "PREDICTION HEATMAP"}
             emptyHeat={{
               title: "The prediction heatmap fills in as calls are signed.",
               body: predictionsLive ? "Be the first call this round." : "Calls open at launch. Type a price to preview yours.",
