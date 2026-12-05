@@ -1,0 +1,226 @@
+@import "tailwindcss";
+
+/*
+ * BOTTOM design tokens
+ * Graphite terminal. Surfaces separate by tone, not borders. One accent —
+ * muted mint — used for the floor line (the brand mark), the prediction
+ * heatmap, live state, your call and the primary action.
+ */
+@theme {
+  --color-ink-950: #090b0d; /* page */
+  --color-ink-900: #0d1013; /* wells */
+  --color-ink-850: #101317; /* panel */
+  --color-ink-800: #151a1f; /* raised: inputs, inner tiles */
+  --color-ink-750: #1b2127; /* hover */
+  --color-ink-700: #232a31;
+  --color-line: #1a1f25;
+  --color-line-strong: #262d35;
+
+  --color-fg: #f2f4f6;
+  --color-fg-muted: #aeb5be;
+  --color-fg-subtle: #7b838e;
+  --color-fg-faint: #566069;
+
+  --color-accent: #7ccba8;
+  --color-accent-strong: #a3e0c3;
+  --color-accent-pale: #d2f2e2;
+  --color-accent-ink: #06130d;
+
+  --font-sans: var(--font-geist-sans, "Geist"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html {
+    background: var(--color-ink-950);
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 32%, transparent);
+  }
+  :focus-visible {
+    outline: 1.5px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* Panels lift off the page by tone + a hairline of light, not by borders. */
+  .surface {
+    background: var(--color-ink-850);
+    border-radius: var(--radius-lg);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.045),
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 18px 40px -24px rgb(0 0 0 / 0.7);
+  }
+  .surface-mint {
+    background: color-mix(in oklab, var(--color-accent) 6%, var(--color-ink-850));
+    border-radius: var(--radius-lg);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-accent) 16%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 18px 40px -24px rgb(0 0 0 / 0.7);
+  }
+  .tile {
+    background: var(--color-ink-800);
+    border-radius: var(--radius-md);
+  }
+  /* The brand mark: a floor line under the thing that matters. */
+  .floor {
+    position: relative;
+  }
+  .floor::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.16em;
+    height: max(3px, 0.06em);
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-fg-subtle);
+  }
+}
+
+/* Numerals line up in every table, ticker and stat. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Hairline grid behind the market header. */
+.grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(120% 90% at 20% 0%, black 30%, transparent 75%);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- Micro-interactions (restrained; all off for reduced motion) ---- */
+
+@keyframes price-pulse {
+  0% {
+    color: var(--color-accent-strong);
+  }
+  100% {
+    color: inherit;
+  }
+}
+.anim-price {
+  animation: price-pulse 900ms ease-out;
+}
+
+@keyframes row-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+    background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  }
+  25% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.anim-row {
+  animation: row-in 1800ms ease-out;
+}
+
+@keyframes live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.anim-live {
+  animation: live 2s ease-in-out infinite;
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  75%,
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.anim-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.anim-spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.anim-fade-up {
+  animation: fade-up 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
