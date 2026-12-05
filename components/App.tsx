@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConsensusSection } from "@/components/consensus/ConsensusSection";
 import { LivePredictions } from "@/components/feed/LivePredictions";
 import { HowItWorks } from "@/components/info/HowItWorks";
@@ -14,7 +14,8 @@ import { PredictionPanel } from "@/components/predict/PredictionPanel";
 import { RoundSpec } from "@/components/predict/RoundSpec";
 import { MarketProvider, useMarket } from "@/components/providers/MarketProvider";
 import { WalletProvider } from "@/components/providers/WalletProvider";
-import { PreviousRound } from "@/components/rounds/PreviousRound";
+import { PreviousRounds } from "@/components/rounds/PreviousRound";
+import { RoundTabs } from "@/components/market/RoundTabs";
 import { Wordmark } from "@/components/ui/Logo";
 import { WalletModal } from "@/components/wallet/WalletModal";
 import type { DataSources } from "@/lib/data/types";
@@ -43,9 +44,15 @@ export function App({
 
 function Mounted({ createSources, wallets, notice }: { createSources: () => DataSources; wallets?: WalletAdapter[]; notice?: string }) {
   const [sources] = useState(createSources);
+  // A new UTC day starts a new daily round: remount the market so every round reloads cleanly.
+  const [day, setDay] = useState(() => Math.floor(Date.now() / 86_400_000));
+  useEffect(() => {
+    const id = setInterval(() => setDay(Math.floor(Date.now() / 86_400_000)), 30_000);
+    return () => clearInterval(id);
+  }, []);
   return (
     <WalletProvider adapters={wallets}>
-      <MarketProvider sources={sources}>
+      <MarketProvider key={day} sources={sources}>
         <Terminal notice={notice} />
       </MarketProvider>
     </WalletProvider>
@@ -55,14 +62,17 @@ function Mounted({ createSources, wallets, notice }: { createSources: () => Data
 function Terminal({ notice }: { notice?: string }) {
   const m = useMarket();
   const footerNotice =
-    notice ?? (m.demo ? "Demo data until launch: calls, prize pool and the example round are simulated. BTC price is live from Coinbase." : undefined);
+    notice ?? (m.demo ? "Demo data until launch: calls, prize pots and the example rounds are simulated. BTC price is live from Coinbase." : undefined);
   return (
     <>
       <TopNav />
       <main className="mx-auto max-w-[1440px] overflow-x-clip px-4 sm:px-6">
         <section id="market" className="scroll-mt-28 pt-10 sm:pt-14">
           <MarketHeader />
-          <div className="mt-10 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="mt-10">
+            <RoundTabs />
+          </div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_400px]">
             <MarketPanel />
             <aside className="flex min-w-0 flex-col gap-5">
               <PredictionPanel />
@@ -78,7 +88,7 @@ function Terminal({ notice }: { notice?: string }) {
           <Leaderboard />
         </div>
 
-        <PreviousRound />
+        <PreviousRounds />
         <HowItWorks />
         <Verifiable />
       </main>

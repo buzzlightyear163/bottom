@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       .sort((a, b) => a.t - b.t);
 
     return NextResponse.json(
-      { source: "Coinbase BTC-USD", interval: 3_600_000, start, candles },
+      { source: "Coinbase BTC-USD", interval: 3_600_000, start, end, candles },
       { headers: { "Cache-Control": offset ? "public, s-maxage=3600" : "public, s-maxage=60, stale-while-revalidate=120" } },
     );
   } catch {

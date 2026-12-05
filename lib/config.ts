@@ -19,6 +19,12 @@ export const ROUND_CONFIG = {
   closeLabel: "Sun 23:59 UTC",
 } as const;
 
+/** Daily round: "Where does BTC close today?" Calls lock at this hour (UTC); it settles on the 00:00 UTC close. */
+export const DAILY_LOCK_HOUR_UTC = 18;
+
+/** How creator fees are split between the rounds. */
+export const POT_SPLIT = { daily: 0.2, weekly: 0.8 } as const;
+
 /** Thresholds used by the consensus insights (relative, so they hold at any BTC price). */
 export const CONSENSUS = {
   /** "another 10%+ move lower" — measured from spot. */

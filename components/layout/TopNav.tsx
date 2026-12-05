@@ -38,7 +38,9 @@ function useScrollSpy(ids: string[]) {
 export function TopNav() {
   const m = useMarket();
   const active = useScrollSpy(LINKS.map((l) => l.id));
-  const left = splitDuration(m.round.close - m.now);
+  const r = m.current;
+  const left = splitDuration((r.locked ? r.info.settle : r.info.lock) - m.now);
+  const clockLabel = r.info.kind === "daily" ? (r.locked ? "Settles" : "Daily locks") : "Closes";
 
   return (
     <header className="sticky top-0 z-40 bg-ink-950/80 shadow-[0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md">
@@ -76,9 +78,10 @@ export function TopNav() {
           </div>
           <span className="hidden h-5 w-px bg-white/[0.08] md:block lg:hidden xl:block" />
           <div className="hidden items-baseline gap-2 whitespace-nowrap md:flex lg:hidden xl:flex" title="Time until predictions lock">
-            <span className="font-mono text-[12px] text-fg-subtle">Closes</span>
+            <span className="font-mono text-[12px] text-fg-subtle">{clockLabel}</span>
             <span className="font-mono text-[14px] text-fg tnum">
-              {left.d}d {pad2(left.h)}:{pad2(left.m)}:{pad2(left.s)}
+              {left.d > 0 ? `${left.d}d ` : ""}
+              {pad2(left.h)}:{pad2(left.m)}:{pad2(left.s)}
             </span>
           </div>
           <ConnectWalletButton />

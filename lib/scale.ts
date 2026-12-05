@@ -44,3 +44,32 @@ export function consensusDomain({ low, price, sorted }: { low: number; price: nu
   const crowdedWidth = Math.max(bin, Math.round(niceStep(low * CONSENSUS.crowdedFactor) / bin) * bin);
   return { min, max, bin, tailBelow, crowdedWidth, tick: niceStep((max - min) / 12) };
 }
+
+/** Y-range for the daily chart: today's range plus where the crowd calls the close. */
+export function dailyChartDomain({ low, high, price, sorted }: { low: number; high: number; price: number; sorted: number[] }) {
+  let top = Math.max(high, price) * 1.006;
+  let bottom = Math.min(low, price) * 0.994;
+  if (sorted.length >= CONSENSUS.minCalls) {
+    top = Math.max(top, quantile(sorted, 0.97));
+    bottom = Math.min(bottom, quantile(sorted, 0.03));
+  }
+  const bin = niceStep((top - bottom) / 44);
+  const yMin = Math.floor(bottom / bin) * bin;
+  const yMax = Math.ceil(top / bin) * bin;
+  const major = niceStep((yMax - yMin) / 9);
+  return { yMin, yMax, bin, major };
+}
+
+/** Histogram range for daily close calls. `tailBelow` is today's open (the red-day zone). */
+export function dailyConsensusDomain({ open, price, sorted }: { open: number; price: number; sorted: number[] }) {
+  const has = sorted.length >= CONSENSUS.minCalls;
+  const lo = Math.min(price * 0.94, has ? quantile(sorted, 0.005) : Infinity);
+  const hi = Math.max(price * 1.05, has ? quantile(sorted, 0.995) : 0);
+  const bin = niceStep((hi - lo) / 48);
+  const min = Math.floor(lo / bin) * bin;
+  const max = Math.ceil(hi / bin) * bin;
+  const crowdedWidth = Math.max(bin, Math.round(niceStep(price * 0.005) / bin) * bin);
+  return { min, max, bin, tailBelow: open, crowdedWidth, tick: niceStep((max - min) / 10) };
+}
+
+export type ConsensusDomain = ReturnType<typeof consensusDomain>;

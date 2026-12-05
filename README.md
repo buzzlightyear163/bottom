@@ -66,3 +66,15 @@ lib/
   scale.ts               adaptive chart/histogram ranges (works at any BTC price)
   config.ts, round.ts, format.ts, theme.ts
 ```
+
+## Rounds
+
+| | Weekly | Daily |
+| --- | --- | --- |
+| Question | Where does Bitcoin bottom this week? | Where does BTC close today? |
+| Calls | Mon 00:00 → Sun 23:59 UTC | 00:00 → 18:00 UTC (`DAILY_LOCK_HOUR_UTC`) |
+| Settles on | Lowest BTC/USD print in the week | BTC/USD close at 00:00 UTC |
+| Pot | 80% of creator fees | 20% of creator fees (`POT_SPLIT`), paid next morning |
+
+Daily calls lock six hours before the close so nobody can call it in the last minute.
+`PredictionSource` and `RoundSource` take a `RoundRef` (`{ kind: "daily" | "weekly", id }`).

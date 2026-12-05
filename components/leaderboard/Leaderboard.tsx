@@ -11,22 +11,25 @@ const SHOWN = 8;
 
 export function Leaderboard() {
   const m = useMarket();
-  const top = m.ranked.slice(0, SHOWN);
-  const mine = m.myPrediction ? m.ranked.find((r) => r.id === m.myPrediction!.id) : undefined;
-  const newLow = m.newLowAt !== null && m.now - m.newLowAt < 10_000;
-  const live = m.predictionsStatus !== "unavailable";
-  const pool = m.poolStatus === "ready" && m.poolSol !== null ? `${m.poolSol.toFixed(2)} SOL` : null;
+  const v = m.current;
+  const daily = v.info.kind === "daily";
+  const top = v.ranked.slice(0, SHOWN);
+  const mine = v.myPrediction ? v.ranked.find((x) => x.id === v.myPrediction!.id) : undefined;
+  const newLow = !daily && v.chart.newLowAt !== null && m.now - v.chart.newLowAt < 10_000;
+  const live = v.predictionsStatus !== "unavailable";
+  const pool = v.potStatus === "ready" && v.pot !== null ? `${v.pot.toFixed(2)} SOL` : null;
+  const target = v.target;
 
   return (
     <Panel id="leaderboard" className="flex min-w-0 scroll-mt-28 flex-col overflow-hidden">
       <PanelHeader
-        title="Current leaders"
+        title={daily ? "Leaders · if it closed now" : "Current leaders"}
         right={
-          m.weeklyLow !== null ? (
+          target !== null ? (
             <span className="flex items-center gap-2">
               {m.demo && <DemoTag />}
               <span>
-                Target <span className="font-mono text-fg tnum">{fmtPrice(m.weeklyLow)}</span>
+                {daily ? "Spot" : "Target"} <span className="font-mono text-fg tnum">{fmtPrice(target)}</span>
               </span>
             </span>
           ) : undefined
@@ -38,7 +41,9 @@ export function Leaderboard() {
         </div>
       )}
       <p className="border-t border-white/[0.05] px-5 py-3 text-[13px] leading-snug text-fg-muted">
-        Ranked by distance to the current weekly low. Placement changes every time a new low prints.
+        {daily
+          ? "Ranked by distance to the live price, as if today closed now. Final at the 00:00 UTC close."
+          : "Ranked by distance to the current weekly low. Placement changes every time a new low prints."}
       </p>
 
       {top.length ? (
@@ -56,7 +61,7 @@ export function Leaderboard() {
               </thead>
               <tbody>
                 {top.map((r) => (
-                  <Row key={r.id} r={r} pot={pool} low={m.weeklyLow ?? 0} />
+                  <Row key={r.id} r={r} pot={pool} low={target ?? 0} />
                 ))}
                 {mine && mine.rank > SHOWN && (
                   <>
@@ -65,7 +70,7 @@ export function Leaderboard() {
                         ···
                       </td>
                     </tr>
-                    <Row r={mine} pot={pool} low={m.weeklyLow ?? 0} />
+                    <Row r={mine} pot={pool} low={target ?? 0} />
                   </>
                 )}
               </tbody>
@@ -81,8 +86,8 @@ export function Leaderboard() {
           title="No leaders yet"
           body={
             live
-              ? "The first signed call takes the top spot. Every new weekly low re-ranks the board."
-              : "Once calls open, the closest calls to the live weekly low are ranked here in real time."
+              ? "The first signed call takes the top spot."
+              : "Once calls open, the closest calls are ranked here in real time."
           }
         />
       )}

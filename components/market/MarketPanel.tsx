@@ -5,46 +5,59 @@ import { PriceChart, type ChartMarker } from "@/components/chart/PriceChart";
 import { useMarket } from "@/components/providers/MarketProvider";
 import { Dash, DemoTag, LiveDot, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
-import { fmtDate, fmtDayTime, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
+import { fmtDate, fmtDayTime, fmtHM, fmtInt, fmtPct, fmtUsd } from "@/lib/format";
 import { histogram } from "@/lib/predictions/stats";
-import { chartDomain } from "@/lib/scale";
+import { chartDomain, dailyChartDomain } from "@/lib/scale";
 
 export function MarketPanel() {
   const m = useMarket();
+  const r = m.current;
+  const daily = r.info.kind === "daily";
+  const c = r.chart;
   const [showHeat, setShowHeat] = useState(true);
   const [showProfile, setShowProfile] = useState(true);
 
-  const ready = m.price !== null && m.weeklyLow !== null && m.weeklyHigh !== null;
+  const ready = m.price !== null && c.low !== null && c.high !== null;
   const domain = ready
-    ? chartDomain({ low: m.weeklyLow!, high: m.weeklyHigh!, price: m.price!, sorted: m.sortedPrices })
+    ? daily
+      ? dailyChartDomain({ low: c.low!, high: c.high!, price: m.price!, sorted: r.sortedPrices })
+      : chartDomain({ low: c.low!, high: c.high!, price: m.price!, sorted: r.sortedPrices })
     : { yMin: 0, yMax: 1, bin: 1, major: 1 };
   const hist = useMemo(
-    () => histogram(m.sortedPrices, domain.yMin, domain.yMax, domain.bin),
-    [m.sortedPrices, domain.yMin, domain.yMax, domain.bin],
+    () => histogram(r.sortedPrices, domain.yMin, domain.yMax, domain.bin),
+    [r.sortedPrices, domain.yMin, domain.yMax, domain.bin],
   );
 
   const markers: ChartMarker[] = [];
   if (ready) {
-    markers.push({ kind: "high", value: m.weeklyHigh!, name: "WEEK HIGH" });
-    markers.push({ kind: "price", value: m.price!, name: "SPOT" });
-    markers.push({ kind: "low", value: m.weeklyLow!, name: "WEEK LOW" });
-    if (m.consensus.formed) markers.push({ kind: "median", value: m.consensus.median, name: "MEDIAN CALL" });
-    if (m.myPrediction) markers.push({ kind: "you", value: m.myPrediction.price, name: "YOUR CALL" });
+    if (daily) {
+      if (c.open !== null) markers.push({ kind: "open", value: c.open, name: "DAY OPEN" });
+      markers.push({ kind: "price", value: m.price!, name: "SPOT" });
+    } else {
+      markers.push({ kind: "high", value: c.high!, name: "WEEK HIGH" });
+      markers.push({ kind: "price", value: m.price!, name: "SPOT" });
+      markers.push({ kind: "low", value: c.low!, name: "WEEK LOW" });
+    }
+    if (r.consensus.formed) markers.push({ kind: "median", value: r.consensus.median, name: "MEDIAN CALL" });
+    if (r.myPrediction) markers.push({ kind: "you", value: r.myPrediction.price, name: "YOUR CALL" });
     else if (m.draftCall) markers.push({ kind: "draft", value: m.draftCall, name: "YOUR CALL" });
   }
 
-  const weekChange = ready && m.weekOpen ? ((m.price! - m.weekOpen) / m.weekOpen) * 100 : null;
-  const aboveLow = ready ? ((m.price! - m.weeklyLow!) / m.weeklyLow!) * 100 : null;
-  const predictionsLive = m.predictionsStatus !== "unavailable";
+  const change = ready && c.open ? ((m.price! - c.open) / c.open) * 100 : null;
+  const aboveLow = ready ? ((m.price! - c.low!) / c.low!) * 100 : null;
+  const predictionsLive = r.predictionsStatus !== "unavailable";
+  const fresh = m.tickAt > 0 && m.now - m.tickAt < 20_000;
+
+  const small = "text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]";
 
   return (
     <Panel className="flex min-w-0 flex-col overflow-hidden">
       <PanelHeader
-        title="Where does Bitcoin bottom this week?"
+        title={r.info.question}
         right={
           <>
             <span className="hidden font-mono tnum sm:inline">
-              {fmtDate(m.round.start)} – {fmtDate(m.round.close)}
+              {daily ? `${r.info.label} · UTC` : `${fmtDate(r.info.start)} – ${fmtDate(r.info.lock)}`}
             </span>
             <div className="flex items-center gap-1" role="group" aria-label="Chart layers">
               <Toggle on={showHeat} onClick={() => setShowHeat((v) => !v)}>
@@ -64,12 +77,12 @@ export function MarketPanel() {
           label={
             <span className="flex items-center gap-2">
               BTC / USD
-              <FeedBadge status={m.priceStatus} fresh={m.tickAt > 0 && m.now - m.tickAt < 20_000} />
+              <FeedBadge status={m.priceStatus} fresh={fresh} />
             </span>
           }
           value={
             m.price !== null ? (
-              <span key={m.tickAt} className="anim-price">
+              <span key={m.tickAt} className={cn("anim-price", daily && "floor")}>
                 {fmtUsd(m.price)}
               </span>
             ) : (
@@ -77,21 +90,39 @@ export function MarketPanel() {
             )
           }
           valueClassName="text-[30px] md:text-[26px] lg:text-[32px] xl:text-[30px] 2xl:text-[34px]"
-          sub={weekChange !== null ? <><span className="font-mono tnum text-fg">{fmtPct(weekChange)}</span> since Monday open</> : "Live from Coinbase"}
+          sub={
+            change !== null ? (
+              <>
+                <span className="font-mono tnum text-fg">{fmtPct(change)}</span> {daily ? "since 00:00 UTC" : "since Monday open"}
+              </>
+            ) : (
+              "Live from Coinbase"
+            )
+          }
         />
         <Stat
           className="bg-ink-850"
-          label="Weekly high"
-          value={m.weeklyHigh !== null ? fmtUsd(m.weeklyHigh) : <Dash />}
-          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
-          sub={m.weeklyHigh !== null ? `${fmtDayTime(m.weeklyHighAt)} UTC` : " "}
+          label={daily ? "Today's high" : "Weekly high"}
+          value={c.high !== null ? fmtUsd(c.high) : <Dash />}
+          valueClassName={small}
+          sub={c.high !== null ? `${daily ? fmtHM(c.highAt) : fmtDayTime(c.highAt)} UTC` : " "}
         />
         <Stat
           className="bg-ink-850"
-          label="Current weekly low"
-          value={m.weeklyLow !== null ? <span className="floor">{fmtUsd(m.weeklyLow)}</span> : <Dash />}
-          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
-          sub={aboveLow !== null ? <>Spot <span className="font-mono tnum text-fg">{fmtPct(aboveLow)}</span> above</> : " "}
+          label={daily ? "Today's low" : "Current weekly low"}
+          value={c.low !== null ? daily ? fmtUsd(c.low) : <span className="floor">{fmtUsd(c.low)}</span> : <Dash />}
+          valueClassName={small}
+          sub={
+            c.low === null ? (
+              " "
+            ) : daily ? (
+              `${fmtHM(c.lowAt)} UTC`
+            ) : (
+              <>
+                Spot <span className="font-mono tnum text-fg">{aboveLow !== null ? fmtPct(aboveLow) : "—"}</span> above
+              </>
+            )
+          }
         />
         <Stat
           className="col-span-2 bg-ink-850 md:col-span-1 lg:col-span-2 xl:col-span-1"
@@ -101,24 +132,38 @@ export function MarketPanel() {
               {m.demo && <DemoTag />}
             </span>
           }
-          value={predictionsLive ? fmtInt(m.consensus.count) : <Dash />}
-          valueClassName="text-[22px] md:text-[20px] lg:text-[22px] 2xl:text-[24px]"
-          sub={predictionsLive ? <><span className="font-mono tnum text-fg">+{m.lastHourCount}</span> in the last hour</> : "Open at launch"}
+          value={predictionsLive ? fmtInt(r.consensus.count) : <Dash />}
+          valueClassName={small}
+          sub={
+            !predictionsLive ? (
+              "Open at launch"
+            ) : r.locked ? (
+              "Locked"
+            ) : (
+              <>
+                <span className="font-mono tnum text-fg">+{r.lastHourCount}</span> in the last hour
+              </>
+            )
+          }
         />
       </div>
 
       <div className="relative h-[380px] sm:h-[460px] lg:h-auto lg:min-h-[480px] lg:flex-1">
         <div className="absolute inset-0 pt-3">
           <PriceChart
-            status={m.priceStatus}
-            series={m.series}
-            start={m.round.start}
-            close={m.round.close}
+            key={r.info.kind}
+            status={c.status === "offline" ? "offline" : c.status === "loading" ? "loading" : m.priceStatus}
+            series={c.series}
+            start={r.info.start}
+            close={daily ? r.info.settle : r.info.lock}
+            axis={daily ? "hours" : "days"}
+            lockAt={daily ? r.info.lock : undefined}
+            endLabel={daily ? "CLOSE" : "LOCK"}
             now={m.now}
-            low={m.weeklyLow}
-            lowAt={m.weeklyLowAt}
-            high={m.weeklyHigh}
-            highAt={m.weeklyHighAt}
+            low={daily ? null : c.low}
+            lowAt={c.lowAt}
+            high={daily ? null : c.high}
+            highAt={c.highAt}
             yMin={domain.yMin}
             yMax={domain.yMax}
             major={domain.major}
@@ -127,12 +172,12 @@ export function MarketPanel() {
             binMax={hist.max}
             peak={hist.peak}
             below={hist.below}
-            total={m.consensus.count}
-            crowded={m.consensus.formed ? m.consensus.crowded : null}
+            total={r.consensus.count}
+            crowded={r.consensus.formed ? r.consensus.crowded : null}
             markers={markers}
             showHeat={showHeat}
             showProfile={showProfile}
-            heatLabel={m.demo ? "PREDICTION HEATMAP · DEMO" : "PREDICTION HEATMAP"}
+            heatLabel={`${daily ? "CLOSE CALLS" : "PREDICTION HEATMAP"}${m.demo ? " · DEMO" : ""}`}
             emptyHeat={{
               title: "The prediction heatmap fills in as calls are signed.",
               body: predictionsLive ? "Be the first call this round." : "Calls open at launch. Type a price to preview yours.",

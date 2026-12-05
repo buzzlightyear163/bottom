@@ -5,23 +5,30 @@ import { RoundCountdown } from "@/components/predict/RoundCountdown";
 import { useMarket } from "@/components/providers/MarketProvider";
 import { useWallet } from "@/components/providers/WalletProvider";
 import { CheckGlyph, DemoTag, Panel, Spinner } from "@/components/ui/primitives";
-import { ROUND_CONFIG } from "@/lib/config";
 import { cn } from "@/lib/cn";
 import { fmtClock, fmtInt, fmtPct, fmtPrice, fmtShare, fmtUsd, parseUsd, shortAddr } from "@/lib/format";
 import { buildPredictionMessage, randomNonce } from "@/lib/predictions/message";
 import { shareBelow } from "@/lib/predictions/stats";
-import { pad3 } from "@/lib/round";
 
-const QUICK = [
-  { label: "−5%", f: 0.95 },
-  { label: "−10%", f: 0.9 },
-  { label: "−15%", f: 0.85 },
-];
+const QUICK = {
+  weekly: [
+    { label: "Spot −5%", f: 0.95 },
+    { label: "Spot −10%", f: 0.9 },
+    { label: "Spot −15%", f: 0.85 },
+  ],
+  daily: [
+    { label: "Spot −1%", f: 0.99 },
+    { label: "Spot", f: 1 },
+    { label: "Spot +1%", f: 1.01 },
+  ],
+};
 
 type Phase = "idle" | "awaiting-wallet" | "signing";
 
 export function PredictionPanel() {
   const m = useMarket();
+  const r = m.current;
+  const daily = r.info.kind === "daily";
   const w = useWallet();
   const [raw, setRaw] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -31,25 +38,34 @@ export function PredictionPanel() {
 
   const value = parseUsd(raw);
   const valid = value !== null && value >= 1000 && value <= 5_000_000;
-  const { setDraftCall, myPrediction } = m;
-  const predictionsLive = m.predictionsStatus !== "unavailable";
+  const { setDraftCall } = m;
+  const myPrediction = r.myPrediction;
+  const predictionsLive = r.predictionsStatus !== "unavailable";
+  const target = r.target;
+  const ref = daily ? r.chart.open : m.price;
+
+  // Switching rounds starts a fresh call.
+  useEffect(() => {
+    setRaw("");
+    setError(null);
+  }, [r.info.kind]);
 
   useEffect(() => {
     setDraftCall(valid && !myPrediction ? value : null);
   }, [valid, value, myPrediction, setDraftCall]);
 
   const readout = useMemo(() => {
-    if (!valid || value === null || m.weeklyLow === null || m.price === null) return null;
-    const distance = Math.abs(value - m.weeklyLow);
-    let rank = m.ranked.findIndex((r) => r.distance > distance);
-    if (rank === -1) rank = m.ranked.length;
+    if (!valid || value === null || target === null || m.price === null || ref === null) return null;
+    const distance = Math.abs(value - target);
+    let rank = r.ranked.findIndex((x) => x.distance > distance);
+    if (rank === -1) rank = r.ranked.length;
     return {
-      vsLow: ((value - m.weeklyLow) / m.weeklyLow) * 100,
-      vsSpot: ((value - m.price) / m.price) * 100,
-      below: shareBelow(m.sortedPrices, value),
+      a: ((value - (daily ? m.price : target)) / (daily ? m.price : target)) * 100,
+      b: ((value - ref) / ref) * 100,
+      below: shareBelow(r.sortedPrices, value),
       rank: rank + 1,
     };
-  }, [valid, value, m.weeklyLow, m.price, m.sortedPrices, m.ranked]);
+  }, [valid, value, target, m.price, ref, daily, r.sortedPrices, r.ranked]);
 
   const sign = useCallback(
     async (address: string) => {
@@ -57,7 +73,7 @@ export function PredictionPanel() {
       setPhase("signing");
       setError(null);
       const message = buildPredictionMessage({
-        round: m.round.number,
+        round: r.info,
         price: value,
         wallet: address,
         nonce: randomNonce(),
@@ -75,7 +91,7 @@ export function PredictionPanel() {
         setPendingMessage(null);
       }
     },
-    [value, m, w],
+    [value, m, r.info, w],
   );
 
   // Continue the submit once the wallet modal connects.
@@ -87,7 +103,7 @@ export function PredictionPanel() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!m.canSubmit || phase !== "idle") return;
+    if (!r.canSubmit || phase !== "idle") return;
     if (!valid) {
       setError(raw ? "Enter a valid USD price." : "Enter your call for this week's BTC low.");
       inputRef.current?.focus();
@@ -107,9 +123,9 @@ export function PredictionPanel() {
     setError(null);
   };
 
-  const ctaLabel = m.locked ? (
-    "ROUND LOCKED"
-  ) : !m.canSubmit ? (
+  const ctaLabel = r.locked ? (
+    daily ? "CALLS LOCKED FOR TODAY" : "ROUND LOCKED"
+  ) : !r.canSubmit ? (
     "SUBMISSIONS OPEN AT LAUNCH"
   ) : phase === "signing" ? (
     <>
@@ -133,19 +149,19 @@ export function PredictionPanel() {
             {shortAddr(w.address)}
           </span>
         ) : (
-          <span className="font-mono text-[12.5px] text-fg-subtle">Round {pad3(m.round.number)}</span>
+          <span className="font-mono text-[12.5px] text-fg-subtle">{daily ? `Daily · ${r.info.label}` : `Weekly · ${r.info.label}`}</span>
         )}
       </div>
 
       <div className="mx-5 flex items-center justify-between rounded-md bg-accent/[0.07] px-3.5 py-2.5">
-        <span className="text-[13px] text-fg-muted">Closest call wins</span>
-        {m.poolStatus === "ready" && m.poolSol !== null ? (
+        <span className="text-[13px] text-fg-muted">{daily ? "Closest close call wins" : "Closest call wins"}</span>
+        {r.potStatus === "ready" && r.pot !== null ? (
           <span className="flex items-center gap-2">
             {m.demo && <DemoTag />}
-            <span className="font-mono text-[15px] text-accent tnum">{m.poolSol.toFixed(2)} SOL</span>
+            <span className="font-mono text-[15px] text-accent tnum">{r.pot.toFixed(2)} SOL</span>
           </span>
         ) : (
-          <span className="text-[13px] text-accent">The prize pool, at launch</span>
+          <span className="text-[13px] text-accent">{daily ? "The daily pot, at launch" : "The weekly pot, at launch"}</span>
         )}
       </div>
 
@@ -155,9 +171,11 @@ export function PredictionPanel() {
         <form onSubmit={onSubmit} className="px-5 pb-5 pt-5" noValidate>
           <div className="flex items-baseline justify-between gap-3">
             <label htmlFor="call-input" className="text-[14px] font-medium text-fg">
-              Lowest BTC price this week
+              {daily ? "BTC close at 00:00 UTC" : "Lowest BTC price this week"}
             </label>
-            {m.weeklyLow !== null && <span className="font-mono text-[12px] text-fg-subtle tnum">Low {fmtPrice(m.weeklyLow)}</span>}
+            {daily
+              ? r.chart.open !== null && <span className="font-mono text-[12px] text-fg-subtle tnum">Open {fmtPrice(r.chart.open)}</span>
+              : target !== null && <span className="font-mono text-[12px] text-fg-subtle tnum">Low {fmtPrice(target)}</span>}
           </div>
 
           <div
@@ -173,9 +191,9 @@ export function PredictionPanel() {
               inputMode="decimal"
               autoComplete="off"
               spellCheck={false}
-              placeholder="47,250"
+              placeholder={m.price !== null ? fmtPrice(Math.round((m.price * (daily ? 1 : 0.9)) / 50) * 50, 0) : "47,250"}
               value={raw}
-              disabled={phase !== "idle" || m.locked}
+              disabled={phase !== "idle" || r.locked}
               onChange={(e) => {
                 setRaw(e.target.value.replace(/[^0-9.,]/g, ""));
                 setError(null);
@@ -189,13 +207,13 @@ export function PredictionPanel() {
 
           {m.price !== null && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {QUICK.map((q) => (
+              {QUICK[r.info.kind].map((q) => (
                 <QuickButton key={q.label} onClick={() => setQuick(m.price! * q.f)} disabled={phase !== "idle"}>
-                  Spot {q.label}
+                  {q.label}
                 </QuickButton>
               ))}
-              {m.consensus.formed && (
-                <QuickButton onClick={() => setQuick(m.consensus.median)} disabled={phase !== "idle"}>
+              {r.consensus.formed && (
+                <QuickButton onClick={() => setQuick(r.consensus.median)} disabled={phase !== "idle"}>
                   Median
                 </QuickButton>
               )}
@@ -203,17 +221,21 @@ export function PredictionPanel() {
           )}
 
           <dl className="mt-4 grid grid-cols-2 gap-2">
-            <Readout k="vs current low" v={readout ? fmtPct(readout.vsLow) : "—"} />
-            <Readout k="vs spot" v={readout ? fmtPct(readout.vsSpot) : "—"} />
+            <Readout k={daily ? "vs spot" : "vs current low"} v={readout ? fmtPct(readout.a) : "—"} />
+            <Readout k={daily ? "vs today's open" : "vs spot"} v={readout ? fmtPct(readout.b) : "—"} />
             {predictionsLive && (
               <>
-                <Readout k="Calls below yours" v={readout && m.consensus.count ? fmtShare(readout.below) : "—"} />
-                <Readout k="Rank if low holds" v={readout ? `#${fmtInt(readout.rank)}` : "—"} accent={!!readout && readout.rank <= 10} />
+                <Readout k="Calls below yours" v={readout && r.consensus.count ? fmtShare(readout.below) : "—"} />
+                <Readout
+                  k={daily ? "Rank if it closed now" : "Rank if low holds"}
+                  v={readout ? `#${fmtInt(readout.rank)}` : "—"}
+                  accent={!!readout && readout.rank <= 10}
+                />
               </>
             )}
           </dl>
 
-          {readout && value !== null && m.weeklyLow !== null && value > m.weeklyLow && (
+          {!daily && readout && value !== null && target !== null && value > target && (
             <p className="mt-3 text-[13px] leading-snug text-fg-muted">
               Above the current low. The weekly low can only move down from here, so this call can&rsquo;t gain ground.
             </p>
@@ -221,10 +243,10 @@ export function PredictionPanel() {
 
           <button
             type="submit"
-            disabled={!m.canSubmit || phase !== "idle"}
+            disabled={!r.canSubmit || phase !== "idle"}
             className={cn(
               "mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md text-[14px] font-semibold tracking-[0.08em] transition-[background-color,transform] duration-150 disabled:cursor-default",
-              m.canSubmit
+              r.canSubmit
                 ? "bg-accent text-accent-ink hover:bg-accent-strong active:translate-y-px disabled:translate-y-0 disabled:bg-ink-750 disabled:text-fg-muted"
                 : "bg-accent/[0.08] text-accent",
             )}
@@ -233,7 +255,7 @@ export function PredictionPanel() {
           </button>
 
           <p id="call-help" className="mt-3 text-center text-[13px] text-fg-muted">
-            One prediction per wallet. Free to enter.
+            {daily ? "One call per wallet per day. Free. Winner paid next morning." : "One prediction per wallet. Free to enter."}
           </p>
 
           {error && (
@@ -285,8 +307,9 @@ export function PredictionPanel() {
 
 function Receipt() {
   const m = useMarket();
-  const p = m.myPrediction!;
-  const rank = m.ranked.find((r) => r.id === p.id)?.rank;
+  const r = m.current;
+  const p = r.myPrediction!;
+  const rank = r.ranked.find((x) => x.id === p.id)?.rank;
   return (
     <div className="anim-fade-up px-5 pb-5 pt-5">
       <div className="flex items-center gap-1.5 text-accent">
@@ -297,14 +320,14 @@ function Receipt() {
         <span className="floor">{fmtUsd(p.price)}</span>
       </div>
       <dl className="mt-6 grid grid-cols-2 gap-2">
-        <Readout k="Rank now" v={rank ? `#${fmtInt(rank)} of ${fmtInt(m.consensus.count)}` : "—"} accent={!!rank && rank <= 10} />
-        <Readout k="Distance to low" v={m.weeklyLow !== null ? fmtUsd(Math.abs(p.price - m.weeklyLow)) : "—"} />
+        <Readout k="Rank now" v={rank ? `#${fmtInt(rank)} of ${fmtInt(r.consensus.count)}` : "—"} accent={!!rank && rank <= 10} />
+        <Readout k={r.info.kind === "daily" ? "Distance to spot" : "Distance to low"} v={r.target !== null ? fmtUsd(Math.abs(p.price - r.target)) : "—"} />
         <Readout k="Signed at" v={fmtClock(p.submittedAt)} />
         <Readout k="Signature" v={shortAddr(p.signature)} />
       </dl>
       <p className="mt-4 text-[13px] leading-relaxed text-fg-muted">
-        Final for Round {pad3(m.round.number)}. It locks with every other call at {ROUND_CONFIG.closeLabel}; ties go to the earliest
-        signature.
+        Final for {r.info.kind === "daily" ? `today's round (${r.info.label})` : r.info.label}. It locks with every other call at {r.info.lockLabel}; ties go
+        to the earliest signature.
       </p>
     </div>
   );

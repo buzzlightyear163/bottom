@@ -7,24 +7,26 @@ import { fmtInt, fmtPct, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 
 export function LivePredictions() {
   const m = useMarket();
-  const live = m.predictionsStatus !== "unavailable";
-  const low = m.weeklyLow;
+  const r = m.current;
+  const daily = r.info.kind === "daily";
+  const live = r.predictionsStatus !== "unavailable";
+  const low = r.target;
 
   return (
     <Panel id="feed" className="flex min-w-0 scroll-mt-28 flex-col overflow-hidden">
       <PanelHeader
-        title="Live predictions"
+        title={daily ? "Live calls · today's close" : "Live predictions"}
         right={
           live ? (
             <span className="flex items-center gap-2">
               {m.demo && <DemoTag />}
               <LiveDot />
-              <span className="font-mono text-fg tnum">{fmtInt(m.consensus.count)}</span> total
+              <span className="font-mono text-fg tnum">{fmtInt(r.consensus.count)}</span> total
             </span>
           ) : undefined
         }
       />
-      {m.recent.length ? (
+      {r.recent.length ? (
         <>
           <div className="scrollbar-thin overflow-x-auto border-t border-white/[0.05]">
             <table className="w-full min-w-[560px] border-collapse text-[14px]">
@@ -32,12 +34,12 @@ export function LivePredictions() {
                 <tr className="text-[12px] text-fg-subtle">
                   <th className="px-5 py-3 text-left font-medium">Wallet</th>
                   <th className="px-5 py-3 text-right font-medium">Prediction</th>
-                  <th className="px-5 py-3 text-right font-medium">Distance from current low</th>
+                  <th className="px-5 py-3 text-right font-medium">{daily ? "Distance from spot" : "Distance from current low"}</th>
                   <th className="px-5 py-3 text-right font-medium">Submitted</th>
                 </tr>
               </thead>
               <tbody>
-                {m.recent.map((p) => {
+                {r.recent.map((p) => {
                   const pct = low ? ((p.price - low) / low) * 100 : null;
                   const fresh = m.now - p.submittedAt < 4000;
                   return (
@@ -84,7 +86,7 @@ export function LivePredictions() {
       ) : (
         <EmptyState
           className="flex-1 border-t border-white/[0.05] py-16"
-          title={live ? "No calls yet this round" : "Calls appear here the moment they're signed"}
+          title={live ? (r.locked ? "No calls this round" : "No calls yet this round") : "Calls appear here the moment they're signed"}
           body={
             live
               ? "The first signed prediction will show up here, with its distance from the current weekly low."

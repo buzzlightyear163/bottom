@@ -80,6 +80,17 @@ export function fmtDayTime(t: number): string {
   return `${DAYS_TITLE[d.getUTCDay()]} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
 }
 
+/** "Sat" */
+export function fmtWeekday(t: number): string {
+  return DAYS_TITLE[new Date(t).getUTCDay()];
+}
+
+/** "18:00" */
+export function fmtHM(t: number): string {
+  const d = new Date(t);
+  return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+}
+
 /** "30 Nov" */
 export function fmtDate(t: number): string {
   const d = new Date(t);

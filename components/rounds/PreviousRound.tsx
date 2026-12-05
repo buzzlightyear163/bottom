@@ -3,23 +3,33 @@
 import { useMarket } from "@/components/providers/MarketProvider";
 import { ArrowUpRight, CheckGlyph, DemoTag, EmptyState, Panel, PanelHeader, Stat } from "@/components/ui/primitives";
 import { fmtDate, fmtDayTime, fmtInt, fmtSol, fmtUsd, shortAddr } from "@/lib/format";
-import { pad3 } from "@/lib/round";
+import type { RoundKind } from "@/lib/rounds";
 
-export function PreviousRound() {
+/** Yesterday's daily result and last week's result, stacked. */
+export function PreviousRounds() {
+  return (
+    <section id="previous" className="mt-5 grid scroll-mt-28 gap-5">
+      <PreviousRound kind="daily" />
+      <PreviousRound kind="weekly" />
+    </section>
+  );
+}
+
+function PreviousRound({ kind }: { kind: RoundKind }) {
   const m = useMarket();
-  const r = m.previous;
+  const view = m.views[kind];
+  const r = view.previous;
+  const daily = kind === "daily";
 
   return (
-    <Panel id="previous" className="mt-5 scroll-mt-28 overflow-hidden">
+    <Panel className="overflow-hidden">
       <PanelHeader
-        title="Previous round"
+        title={daily ? "Yesterday's daily round" : "Previous weekly round"}
         right={
           r ? (
             <span className="flex items-center gap-2">
               {m.demo && <DemoTag />}
-              <span className="font-mono tnum">
-                Round {pad3(r.number)} · {fmtDate(r.start)} – {fmtDate(r.close)}
-              </span>
+              <span className="font-mono tnum">{daily ? r.label : `${r.label} · ${fmtDate(r.start)} – ${fmtDate(r.settle)}`}</span>
             </span>
           ) : undefined
         }
@@ -27,23 +37,20 @@ export function PreviousRound() {
       {r ? (
         <>
           <div className="grid grid-cols-2 border-y border-white/[0.05] sm:grid-cols-3 xl:grid-cols-6 xl:divide-x xl:divide-white/[0.05]">
-            <Stat label="Actual BTC low" value={fmtUsd(r.actualLow)} sub={m.demo ? "Real Coinbase low" : "At the weekly close"} />
+            <Stat
+              label={daily ? "BTC close 00:00 UTC" : "Actual BTC low"}
+              value={fmtUsd(r.actual)}
+              sub={m.demo ? "Real Coinbase price" : daily ? "Final at 00:00 UTC" : "At the weekly close"}
+            />
             <Stat label="Winning prediction" value={fmtUsd(r.winningPrediction)} sub={`Out of ${fmtInt(r.entries)} calls`} />
             <Stat label="Winner" value={shortAddr(r.winner)} sub={`Signed ${fmtDayTime(r.winnerSignedAt)} UTC`} />
-            <Stat label="Difference" value={fmtUsd(Math.abs(r.actualLow - r.winningPrediction))} sub="Closest call" />
-            <Stat
-              label="Creator fees paid"
-              value={fmtSol(r.feesPaidSol)}
-              valueClassName="text-accent"
-              sub={m.demo ? "Example amount" : "Sent to the winner"}
-            />
+            <Stat label="Difference" value={fmtUsd(Math.abs(r.actual - r.winningPrediction))} sub="Closest call" />
+            <Stat label={daily ? "Daily pot paid" : "Weekly pot paid"} value={fmtSol(r.paidSol)} valueClassName="text-accent" sub={m.demo ? "Example amount" : daily ? "Paid next morning" : "Sent to the winner"} />
             <Stat
               label="Status"
               value={
                 m.demo ? (
-                  <span className="inline-flex h-7 items-center rounded-md bg-white/[0.06] px-2.5 text-[13px] tracking-[0.1em] text-fg-muted">
-                    EXAMPLE
-                  </span>
+                  <span className="inline-flex h-7 items-center rounded-md bg-white/[0.06] px-2.5 text-[13px] tracking-[0.1em] text-fg-muted">EXAMPLE</span>
                 ) : (
                   <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent/[0.12] px-2.5 text-[13px] tracking-[0.1em] text-accent">
                     <CheckGlyph className="size-3" />
@@ -65,7 +72,7 @@ export function PreviousRound() {
             </div>
           ) : (
             <p className="px-5 py-3 text-[13px] text-fg-subtle">
-              Example round. From Round {pad3(m.round.number)} on, the real winner and payout transaction are published here after each close.
+              Example round. After launch, the real winner and payout transaction are published here after every {daily ? "daily close" : "weekly close"}.
             </p>
           )}
         </>
@@ -74,11 +81,15 @@ export function PreviousRound() {
           <EmptyState
             align="start"
             className="py-10 md:px-8"
-            title={`Round ${pad3(m.round.number)} is the first round`}
-            body={`It settles ${fmtDate(m.round.close)} at 23:59 UTC. The actual low, the winning call and the payout transaction are published here right after.`}
+            title={daily ? "The first daily round settles tonight" : `${view.info.label} is the first weekly round`}
+            body={
+              daily
+                ? `Today's close at 00:00 UTC decides it. The winning call and the payout transaction are published here the next morning.`
+                : `It settles ${fmtDate(view.info.lock)} at 23:59 UTC. The actual low, the winning call and the payout transaction are published here right after.`
+            }
           />
           <ul className="grid grid-cols-2 gap-px border-t border-white/[0.05] bg-white/[0.04] md:border-l md:border-t-0">
-            {["Actual BTC low", "Winning prediction", "Winner", "Payout transaction"].map((k) => (
+            {[daily ? "BTC close" : "Actual BTC low", "Winning prediction", "Winner", "Payout transaction"].map((k) => (
               <li key={k} className="bg-ink-850 px-5 py-5">
                 <div className="eyebrow">{k}</div>
                 <div className="mt-2 font-mono text-[20px] text-fg-faint">Pending</div>

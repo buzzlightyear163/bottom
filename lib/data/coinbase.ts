@@ -1,5 +1,4 @@
-import { HOUR } from "../round";
-import type { Candle, PriceSource, PriceTick } from "./types";
+import type { Candle, CandleRange, PriceSource, PriceTick } from "./types";
 
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 const EMIT_EVERY = 1000;
@@ -14,13 +13,12 @@ const POLL_EVERY = 5000;
 export function createCoinbaseSource(): PriceSource {
   return {
     name: "Coinbase BTC-USD",
-    interval: HOUR,
 
-    async loadHistory() {
-      const res = await fetch("/api/btc/week", { cache: "no-store" });
-      if (!res.ok) throw new Error(`history ${res.status}`);
-      const json = (await res.json()) as { candles: Candle[] };
-      return json.candles;
+    async loadCandles(range: CandleRange, offset: 0 | 1 = 0) {
+      const res = await fetch(`/api/btc/${range}${offset ? "?offset=1" : ""}`, { cache: offset ? "force-cache" : "no-store" });
+      if (!res.ok) throw new Error(`candles ${res.status}`);
+      const json = (await res.json()) as { interval: number; candles: Candle[] };
+      return { interval: json.interval, candles: json.candles };
     },
 
     subscribe(onTick, onStatus) {

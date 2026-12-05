@@ -1,5 +1,5 @@
 import { fmtPrice } from "../format";
-import { pad3 } from "../round";
+import type { RoundInfo } from "../rounds";
 
 /**
  * The exact text a wallet signs to submit a call. Human-readable on purpose:
@@ -12,15 +12,16 @@ export function buildPredictionMessage({
   nonce,
   issuedAt,
 }: {
-  round: number;
+  round: RoundInfo;
   price: number;
   wallet: string;
   nonce: string;
   issuedAt: number;
 }): string {
+  const what = round.kind === "daily" ? "Daily close call (00:00 UTC)" : "Weekly low call";
   return [
-    `BOTTOM · Round ${pad3(round)}`,
-    `Weekly low call: ${fmtPrice(price)} USD`,
+    `BOTTOM · ${round.kind === "daily" ? "Daily" : "Weekly"} round ${round.label} (${round.id})`,
+    `${what}: ${fmtPrice(price)} USD`,
     `Wallet: ${wallet}`,
     `Nonce: ${nonce}`,
     `Issued: ${new Date(issuedAt).toISOString()}`,

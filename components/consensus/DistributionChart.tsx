@@ -28,6 +28,7 @@ export function DistributionChart({
   crowded,
   markers,
   cumulative,
+  tailLabel,
 }: {
   bins: Bin[];
   binMax: number;
@@ -39,6 +40,7 @@ export function DistributionChart({
   crowded: { lo: number; hi: number };
   markers: DistMarker[];
   cumulative: (price: number) => number;
+  tailLabel?: string;
 }) {
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -112,7 +114,7 @@ export function DistributionChart({
             <>
               <rect x={xOf(min)} y={yTop} width={xOf(tailBelow) - xOf(min)} height={yBot - yTop} fill={`url(#${uid}-hatch)`} />
               <text x={xOf(min) + 8} y={yTop + 16} fill={T.subtle} fontSize={11} fontFamily={T.mono} letterSpacing="0.06em">
-                {compact ? "TAIL" : `BEARISH TAIL < ${fmtK(tailBelow)}`}
+                {compact ? "TAIL" : (tailLabel ?? `BEARISH TAIL < ${fmtK(tailBelow)}`)}
               </text>
             </>
           )}

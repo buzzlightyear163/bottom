@@ -4,18 +4,25 @@ import { useId, useState, type PointerEvent } from "react";
 import type { PricePoint } from "@/lib/data/types";
 import { useElementSize } from "@/lib/hooks/useElementSize";
 import type { Bin } from "@/lib/predictions/stats";
-import { DAY, splitDuration } from "@/lib/round";
+import { DAY, HOUR, splitDuration } from "@/lib/round";
 import { fmtDayInitial, fmtDayTick, fmtInt, fmtK, fmtPrice, fmtShare, fmtStamp } from "@/lib/format";
 import { heat, T } from "@/lib/theme";
 
-export type MarkerKind = "price" | "low" | "high" | "median" | "you" | "draft";
+export type MarkerKind = "price" | "low" | "high" | "open" | "median" | "you" | "draft";
 export type ChartMarker = { kind: MarkerKind; value: number; name: string };
 
 type Props = {
   status: "loading" | "live" | "reconnecting" | "offline";
   series: PricePoint[];
+  /** Chart x-range. */
   start: number;
   close: number;
+  /** "days": seven day columns (weekly). "hours": 3-hour ticks (daily). */
+  axis?: "days" | "hours";
+  /** Inner lock time (daily calls lock before the close). */
+  lockAt?: number;
+  /** Label at the right edge of the plot. */
+  endLabel?: string;
   now: number;
   low: number | null;
   lowAt: number;
@@ -48,6 +55,7 @@ const STYLE: Record<
   price: { line: T.fg, dash: "1 3", width: 1, opacity: 0.7, fill: T.fg, stroke: T.fg, text: T.page, name: T.fg, weight: 600 },
   low: { line: T.fg, dash: "5 3", width: 1, opacity: 0.55, fill: T.raised, stroke: T.muted, text: T.fg, name: T.muted, weight: 500 },
   high: { line: T.subtle, dash: "3 4", width: 1, opacity: 0.6, fill: T.panel, stroke: T.lineStrong, text: T.muted, name: T.subtle, weight: 500 },
+  open: { line: T.muted, dash: "5 3", width: 1, opacity: 0.6, fill: T.raised, stroke: T.muted, text: T.fg, name: T.muted, weight: 500 },
   median: { line: T.accentPale, dash: "2 4", width: 1, opacity: 0.8, fill: T.panel, stroke: T.accent, text: T.accentStrong, name: T.accentStrong, weight: 500 },
   you: { line: T.accent, width: 1.5, opacity: 1, fill: T.accent, stroke: T.accent, text: T.accentInk, name: T.accent, weight: 600 },
   draft: { line: T.accent, dash: "6 3", width: 1.5, opacity: 1, fill: "#17271f", stroke: T.accent, text: T.accentStrong, name: T.accent, weight: 600 },
@@ -96,6 +104,9 @@ export function PriceChart(props: Props) {
     showProfile,
     emptyHeat,
     heatLabel = "PREDICTION HEATMAP",
+    axis = "days",
+    lockAt,
+    endLabel = "LOCK",
   } = props;
   const [ref, { width: W, height: H }] = useElementSize<HTMLDivElement>();
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
@@ -226,30 +237,47 @@ export function PriceChart(props: Props) {
             );
           })}
 
-          {/* day columns */}
-          {Array.from({ length: 7 }, (_, i) => {
-            const ta = start + i * DAY;
-            const tb = Math.min(close, ta + DAY);
-            const xa = xOf(ta);
-            const xb = xOf(tb);
-            const today = now >= ta && now < ta + DAY;
-            return (
-              <g key={i}>
-                {i > 0 && <line x1={xa} x2={xa} y1={yTop} y2={yBot} stroke={T.line} strokeOpacity={0.8} />}
-                <text
-                  x={(xa + xb) / 2}
-                  y={H - 10}
-                  textAnchor="middle"
-                  fill={today ? T.fg : T.subtle}
-                  fontSize={11}
-                  fontFamily={T.mono}
-                  letterSpacing="0.06em"
-                >
-                  {compact ? fmtDayInitial(ta) : fmtDayTick(ta)}
-                </text>
-              </g>
-            );
-          })}
+          {/* time axis */}
+          {axis === "days"
+            ? Array.from({ length: 7 }, (_, i) => {
+                const ta = start + i * DAY;
+                const tb = Math.min(close, ta + DAY);
+                const xa = xOf(ta);
+                const xb = xOf(tb);
+                const today = now >= ta && now < ta + DAY;
+                return (
+                  <g key={i}>
+                    {i > 0 && <line x1={xa} x2={xa} y1={yTop} y2={yBot} stroke={T.line} strokeOpacity={0.8} />}
+                    <text
+                      x={(xa + xb) / 2}
+                      y={H - 10}
+                      textAnchor="middle"
+                      fill={today ? T.fg : T.subtle}
+                      fontSize={11}
+                      fontFamily={T.mono}
+                      letterSpacing="0.06em"
+                    >
+                      {compact ? fmtDayInitial(ta) : fmtDayTick(ta)}
+                    </text>
+                  </g>
+                );
+              })
+            : Array.from({ length: 9 }, (_, i) => {
+                const t = start + i * 3 * HOUR;
+                const x = xOf(t);
+                const label = `${String(i * 3).padStart(2, "0")}${compact ? "" : ":00"}`;
+                const anchor = i === 0 ? "start" : i === 8 ? "end" : "middle";
+                return (
+                  <g key={i}>
+                    {i > 0 && i < 8 && <line x1={x} x2={x} y1={yTop} y2={yBot} stroke={T.line} strokeOpacity={0.8} />}
+                    {(!compact || i % 2 === 0) && (
+                      <text x={x} y={H - 10} textAnchor={anchor} fill={T.subtle} fontSize={11} fontFamily={T.mono} letterSpacing="0.04em">
+                        {i === 8 ? (compact ? "24" : "24:00") : label}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
 
           {/* open part of the round */}
           {xNow < x1 - 1 && <rect x={xNow} y={yTop} width={x1 - xNow} height={yBot - yTop} fill={`url(#${uid}-hatch)`} />}
@@ -318,7 +346,7 @@ export function PriceChart(props: Props) {
               <text x={xNow} y={yTop - 13} textAnchor="middle" fill={T.fg} fontSize={10.5} fontFamily={T.mono} letterSpacing="0.08em">
                 NOW
               </text>
-              {x1 - xNow > 200 && (
+              {x1 - xNow > 200 && lockAt === undefined && (
                 <text
                   x={(xNow + x1) / 2}
                   y={yTop - 13}
@@ -328,15 +356,25 @@ export function PriceChart(props: Props) {
                   fontFamily={T.mono}
                   letterSpacing="0.08em"
                 >
-                  {`OPEN · ${left.d}D ${left.h}H LEFT`}
+                  {left.d > 0 ? `${left.d}D ${left.h}H LEFT` : `${left.h}H ${left.m}M LEFT`}
                 </text>
               )}
             </g>
           )}
           {x1 - xNow > 56 && (
             <text x={x1 - 2} y={yTop - 13} textAnchor="end" fill={T.subtle} fontSize={10.5} fontFamily={T.mono} letterSpacing="0.08em">
-              LOCK
+              {endLabel}
             </text>
+          )}
+          {lockAt !== undefined && lockAt > start && lockAt < close && (
+            <g>
+              <line x1={xOf(lockAt)} x2={xOf(lockAt)} y1={yTop - 6} y2={yBot} stroke={T.accent} strokeOpacity={0.7} strokeDasharray="4 3" />
+              {Math.abs(xOf(lockAt) - xNow) > 70 && (
+                <text x={xOf(lockAt)} y={yTop - 13} textAnchor="middle" fill={T.accent} fontSize={10.5} fontFamily={T.mono} letterSpacing="0.08em">
+                  {compact ? "LOCK" : "CALLS LOCK"}
+                </text>
+              )}
+            </g>
           )}
           {hasHeat && !compact && xNow - x0 > 260 && (
             <text x={x0} y={yTop - 13} fill={T.accent} fontSize={10.5} fontFamily={T.mono} letterSpacing="0.08em">

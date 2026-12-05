@@ -1,7 +1,9 @@
+import { POT_SPLIT } from "../config";
 import type { Prediction } from "../predictions/types";
-import { DAY, getRoundWindow, HOUR, MIN } from "../round";
+import { DAY, HOUR, MIN } from "../round";
+import { dailyRound, weeklyRound, type RoundKind, type RoundRef } from "../rounds";
 import { niceStep } from "../scale";
-import type { Candle, PredictionSource, PriceSource, RoundSource, SettledRound } from "./types";
+import type { PredictionSource, PriceSource, RoundSource, SettledRound } from "./types";
 
 /**
  * DEMO DATA — used only while CONFIG.demoUntilLaunch is true.
@@ -66,65 +68,102 @@ function sampleCall(r: Rng, low: number): number {
 const wallet = (r: Rng) => base58(r, 44);
 const signature = (r: Rng) => base58(r, 88);
 
-function elapsedShare(now: number) {
-  const { start, close } = getRoundWindow(now);
-  return Math.min(1, Math.max(0.02, (now - start) / (close - start)));
+/** Daily crowd: calls on today's 00:00 UTC close, anchored on spot. */
+function sampleClose(r: Rng, spot: number): number {
+  const x = r();
+  let m: number;
+  if (x < 0.55) m = 0.997 + gaussian(r) * 0.012;
+  else if (x < 0.8) m = 1 + gaussian(r) * 0.004;
+  else if (x < 0.92) m = 0.97 + gaussian(r) * 0.02;
+  else m = 1.025 + gaussian(r) * 0.015;
+  let p = spot * Math.max(0.85, Math.min(1.15, m));
+  const big = niceStep(spot / 100);
+  const s = r();
+  if (s < 0.08) p = Math.round(p / big) * big;
+  else if (s < 0.26) p = Math.round(p / (big / 10)) * (big / 10);
+  else p = Math.round(p);
+  return p;
 }
 
-function seedCrowd(low: number, now: number): Prediction[] {
-  const { start } = getRoundWindow(now);
-  const r = mulberry32(Math.floor(start / DAY) * 7 + 7);
-  const n = Math.max(40, Math.round(2350 * elapsedShare(now)));
-  const recentAgo = [32, 61, 128, 196, 263, 341, 420, 534, 655, 790, 958, 1130].map((s) => s * 1000);
-  const older = n - recentAgo.length;
-  const span = Math.max(MIN, now - 20 * MIN - start);
+function seedCrowd(round: RoundRef, ref: number, now: number): Prediction[] {
+  const info = round.kind === "daily" ? dailyRound(now) : weeklyRound(now);
+  const r = mulberry32(hash(round.id));
+  const windowEnd = Math.min(now, info.lock);
+  const share = Math.min(1, Math.max(0.02, (windowEnd - info.start) / (info.lock - info.start)));
+  const n = round.kind === "daily" ? Math.max(15, Math.round(640 * share)) : Math.max(40, Math.round(2350 * share));
+  const sample = round.kind === "daily" ? sampleClose : sampleCall;
+  const recentAgo = (round.kind === "daily" ? [41, 96, 170, 260, 377, 512, 690, 905, 1180, 1500, 1840] : [32, 61, 128, 196, 263, 341, 420, 534, 655, 790, 958, 1130]).map(
+    (x) => x * 1000,
+  );
+  const lastAt = windowEnd;
+  const recent = now < info.lock ? recentAgo : [];
+  const older = n - recent.length;
+  const span = Math.max(MIN, lastAt - (recent.length ? 35 * MIN : 0) - info.start);
   const out: Prediction[] = [];
   for (let i = 0; i < older; i++) {
     out.push({
-      id: `d${i}`,
+      id: `${round.id}-${i}`,
       wallet: wallet(r),
-      price: sampleCall(r, low),
-      submittedAt: Math.round(start + span * Math.pow(r(), 0.85)),
+      price: sample(r, ref),
+      submittedAt: Math.round(info.start + span * Math.pow(r(), 0.85)),
       signature: signature(r),
     });
   }
   out.sort((a, b) => a.submittedAt - b.submittedAt);
-  for (let j = recentAgo.length - 1; j >= 0; j--) {
-    out.push({ id: `dr${j}`, wallet: wallet(r), price: sampleCall(r, low), submittedAt: now - recentAgo[j], signature: signature(r) });
+  for (let j = recent.length - 1; j >= 0; j--) {
+    out.push({ id: `${round.id}-r${j}`, wallet: wallet(r), price: sample(r, ref), submittedAt: now - recent[j], signature: signature(r) });
   }
   return out;
 }
 
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h | 0;
+}
+
+/** Simulated creator-fee rate (SOL / hour) for the demo pots. */
+const DEMO_FEES_PER_HOUR = 0.145;
+
 export function createDemoSources(price: PriceSource) {
-  let ref: Promise<{ low: number; spot: number }> | null = null;
-  const reference = () => {
-    ref ??= price.loadHistory(getRoundWindow(Date.now()).start, Date.now()).then((c: Candle[]) => {
-      if (!c.length) throw new Error("no candles");
-      return { low: Math.min(...c.map((x) => x.l)), spot: c[c.length - 1].c };
-    });
-    ref.catch(() => (ref = null));
-    return ref;
+  const refs = new Map<string, Promise<number>>();
+  /** weekly: the live weekly low. daily: live spot. */
+  const reference = (kind: RoundKind) => {
+    const key = kind;
+    let p = refs.get(key);
+    if (!p) {
+      p = price.loadCandles(kind === "daily" ? "day" : "week").then(({ candles }) => {
+        if (!candles.length) throw new Error("no candles");
+        return kind === "daily" ? candles[candles.length - 1].c : Math.min(...candles.map((c) => c.l));
+      });
+      p.catch(() => refs.delete(key));
+      refs.set(key, p);
+    }
+    return p;
   };
 
   const predictions: PredictionSource = {
-    async load() {
-      const { low } = await reference();
-      return seedCrowd(low, Date.now());
+    async load(round) {
+      const ref = await reference(round.kind);
+      return seedCrowd(round, ref, Date.now());
     },
-    subscribe(_round, onPrediction) {
+    subscribe(round, onPrediction) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let stopped = false;
       const r = mulberry32((Date.now() % 2147483647) | 0);
+      const info = round.kind === "daily" ? dailyRound(Date.now()) : weeklyRound(Date.now());
+      const sample = round.kind === "daily" ? sampleClose : sampleCall;
+      const [min, max] = round.kind === "daily" ? [6000, 14000] : [4000, 10000];
       let i = 0;
-      const tick = (low: number) => {
+      const tick = (ref: number) => {
         timer = setTimeout(() => {
-          if (stopped) return;
-          onPrediction({ id: `dl${Date.now()}-${i++}`, wallet: wallet(r), price: sampleCall(r, low), submittedAt: Date.now(), signature: signature(r) });
-          tick(low);
-        }, 4000 + r() * 6000);
+          if (stopped || Date.now() >= info.lock) return;
+          onPrediction({ id: `${round.id}-l${Date.now()}-${i++}`, wallet: wallet(r), price: sample(r, ref), submittedAt: Date.now(), signature: signature(r) });
+          tick(ref);
+        }, min + r() * (max - min));
       };
-      reference()
-        .then(({ low }) => !stopped && tick(low))
+      reference(round.kind)
+        .then((ref) => !stopped && tick(ref))
         .catch(() => {});
       return () => {
         stopped = true;
@@ -137,37 +176,58 @@ export function createDemoSources(price: PriceSource) {
   };
 
   const rounds: RoundSource = {
-    subscribePool(_round, onPool) {
-      let v = Math.round((3.5 + 20 * elapsedShare(Date.now())) * 100) / 100;
+    subscribePool(round, onPool) {
+      const info = round.kind === "daily" ? dailyRound(Date.now()) : weeklyRound(Date.now());
+      const split = POT_SPLIT[round.kind];
+      const hours = Math.max(0.2, (Math.min(Date.now(), info.settle) - info.start) / HOUR);
+      let v = Math.round(split * DEMO_FEES_PER_HOUR * hours * 100) / 100;
       onPool(v);
       const id = setInterval(() => {
-        if (Math.random() < 0.55) {
-          v = Math.round((v + 0.01 + Math.random() * 0.03) * 100) / 100;
+        if (Math.random() < 0.6) {
+          v = Math.round((v + split * (0.02 + Math.random() * 0.04)) * 100) / 100;
           onPool(v);
         }
       }, 9000);
       return () => clearInterval(id);
     },
-    async loadPrevious(): Promise<SettledRound | null> {
-      // The actual low is REAL (Coinbase, previous week); the winner is illustrative.
-      const res = await fetch("/api/btc/week?offset=1", { cache: "force-cache" });
-      if (!res.ok) return null;
-      const { candles } = (await res.json()) as { candles: Candle[] };
+    async loadPrevious(kind): Promise<SettledRound | null> {
+      // The actual outcome is REAL (Coinbase); the winner and amounts are illustrative.
+      const { candles } = await price.loadCandles(kind === "daily" ? "day" : "week", 1);
       if (!candles?.length) return null;
+      const now = Date.now();
+      const r = mulberry32(hash(`${kind}-prev-${Math.floor(now / DAY)}`));
+      if (kind === "daily") {
+        const { start } = dailyRound(now);
+        const actual = candles[candles.length - 1].c;
+        return {
+          kind,
+          label: dailyRound(start - DAY).label,
+          start: start - DAY,
+          settle: start,
+          actual,
+          winningPrediction: Math.round(actual / 10) * 10 + (r() < 0.5 ? -10 : 10),
+          winner: wallet(r),
+          winnerSignedAt: start - DAY + 9 * HOUR + 41 * MIN,
+          entries: 512,
+          paidSol: Math.round(POT_SPLIT.daily * DEMO_FEES_PER_HOUR * 24 * 100) / 100,
+          payoutTx: "",
+          explorerUrl: "",
+        };
+      }
       let low = candles[0];
       for (const c of candles) if (c.l < low.l) low = c;
-      const { start, close } = getRoundWindow(Date.now());
-      const winning = Math.round(low.l / 10) * 10;
+      const { start, settle } = weeklyRound(now);
       return {
-        number: 0,
+        kind,
+        label: "Round 000",
         start: start - 7 * DAY,
-        close: close - 7 * DAY,
-        actualLow: low.l,
-        winningPrediction: winning,
-        winner: wallet(mulberry32(Math.floor(start / DAY))),
+        settle: settle - 7 * DAY,
+        actual: low.l,
+        winningPrediction: Math.round(low.l / 10) * 10,
+        winner: wallet(r),
         winnerSignedAt: start - 7 * DAY + DAY + 14 * HOUR + 6 * MIN,
         entries: 1206,
-        feesPaidSol: 14.06,
+        paidSol: 14.06,
         payoutTx: "",
         explorerUrl: "",
       };
